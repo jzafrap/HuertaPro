@@ -478,7 +478,140 @@
     renderParcelas()
   }
 
-  function renderParcela() {}
+  function renderParcela() {
+    const p = getCurrentParcela()
+    if (!p) return showView('parcelas')
+    const detail = document.getElementById('parcela-detail')
+    detail.innerHTML = `
+      <div class="view-header">
+        <h2>${esc(p.nombre)}</h2>
+        <button type="button" class="btn btn-primary" onclick="openNewHuertoModal()">+ Nuevo huerto</button>
+      </div>
+      <div class="parcela-ficha">
+        <div class="form-row"><label>Nombre</label><input type="text" id="fp-nombre" value="${esc(p.nombre)}"></div>
+        <div class="form-row"><label>Coordenadas</label><input type="text" id="fp-coords" value="${esc(p.coordenadas || '')}"></div>
+        <div class="form-row"><label>URL Catastro</label><input type="text" id="fp-url" value="${esc(p.urlCatastro || '')}"></div>
+        <button type="button" class="btn btn-primary btn-sm" onclick="saveParcelaInline()">Guardar cambios</button>
+      </div>
+      <h3 style="margin-bottom:12px;">Huertos</h3>
+      <div class="huertos-list" id="huertos-list"></div>
+    `
+    renderHuertosList()
+  }
+
+  function saveParcelaInline() {
+    const p = getCurrentParcela()
+    if (!p) return
+    const nombre = document.getElementById('fp-nombre').value.trim()
+    if (nombre) p.nombre = nombre
+    p.coordenadas = document.getElementById('fp-coords').value.trim()
+    p.urlCatastro = document.getElementById('fp-url').value.trim()
+    save()
+    updateBreadcrumb()
+  }
+
+  function renderHuertosList() {
+    const p = getCurrentParcela()
+    const list = document.getElementById('huertos-list')
+    if (!p || !list) return
+    if (!p.huertos.length) {
+      list.innerHTML = '<p class="empty-state">Sin huertos. Crea el primero.</p>'
+      return
+    }
+    list.innerHTML = p.huertos.map(h => `
+      <div class="huerto-card" onclick="showView('huerto','${esc(p.id)}','${esc(h.id)}')">
+        <h4>${esc(h.nombre)}</h4>
+        <div class="dims">📐 ${esc(h.anchoM)}m × ${esc(h.altoM)}m (${Math.round(h.anchoM / CELL_M)} × ${Math.round(h.altoM / CELL_M)} celdas)</div>
+        <div class="card-actions" style="margin-top:10px;">
+          <button type="button" class="btn btn-secondary btn-sm" onclick="event.stopPropagation(); openEditHuertoModal('${esc(h.id)}')">✏️ Editar</button>
+          <button type="button" class="btn btn-danger btn-sm" onclick="event.stopPropagation(); deleteHuerto('${esc(h.id)}')">🗑️</button>
+        </div>
+      </div>
+    `).join('')
+  }
+
+  function openNewHuertoModal() {
+    openModal(`
+      <h3>Nuevo huerto</h3>
+      <div class="form-row"><label>Nombre *</label><input type="text" id="m-hnombre" placeholder="Ej: Huerto A"></div>
+      <div class="form-row"><label>Ancho (metros) *</label><input type="number" id="m-ancho" min="0.25" step="0.25" value="4"></div>
+      <div class="form-row"><label>Alto (metros) *</label><input type="number" id="m-alto" min="0.25" step="0.25" value="3"></div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-secondary" onclick="closeModal()">Cancelar</button>
+        <button type="button" class="btn btn-primary" onclick="saveHuertoFromModal(null)">Crear</button>
+      </div>
+    `)
+    document.getElementById('m-hnombre').focus()
+  }
+
+  function openEditHuertoModal(hId) {
+    const p = getCurrentParcela()
+    const h = p?.huertos.find(x => x.id === hId)
+    if (!h) return
+    openModal(`
+      <h3>Editar huerto</h3>
+      <div class="form-row"><label>Nombre *</label><input type="text" id="m-hnombre" value="${esc(h.nombre)}"></div>
+      <div class="form-row"><label>Ancho (metros) *</label><input type="number" id="m-ancho" min="0.25" step="0.25" value="${esc(h.anchoM)}"></div>
+      <div class="form-row"><label>Alto (metros) *</label><input type="number" id="m-alto" min="0.25" step="0.25" value="${esc(h.altoM)}"></div>
+      <p style="font-size:11px;color:#9ca3af;margin-top:8px;">⚠️ Reducir dimensiones descartará celdas fuera del nuevo límite.</p>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-secondary" onclick="closeModal()">Cancelar</button>
+        <button type="button" class="btn btn-primary" onclick="saveHuertoFromModal('${esc(hId)}')">Guardar</button>
+      </div>
+    `)
+    document.getElementById('m-hnombre').focus()
+  }
+
+  function saveHuertoFromModal(hId) {
+    const nombre = document.getElementById('m-hnombre').value.trim()
+    const anchoM = parseFloat(document.getElementById('m-ancho').value)
+    const altoM  = parseFloat(document.getElementById('m-alto').value)
+    if (!nombre || isNaN(anchoM) || isNaN(altoM) || anchoM <= 0 || altoM <= 0) {
+      alert('Nombre y dimensiones son obligatorios y deben ser positivos')
+      return
+    }
+    const p = getCurrentParcela()
+    if (!p) return
+    const newFilas = Math.round(altoM / CELL_M)
+    const newCols  = Math.round(anchoM / CELL_M)
+
+    if (hId) {
+      const h = p.huertos.find(x => x.id === hId)
+      if (!h) return
+      const oldFilas = Math.round(h.altoM / CELL_M)
+      const oldCols  = Math.round(h.anchoM / CELL_M)
+      if (oldFilas !== newFilas || oldCols !== newCols) {
+        if (!confirm('Redimensionar puede descartar celdas fuera del nuevo límite. ¿Continuar?')) return
+      }
+      const oldCeldas = h.celdas
+      h.nombre = nombre
+      h.anchoM = anchoM
+      h.altoM  = altoM
+      h.celdas = Array.from({ length: newFilas }, (_, f) =>
+        Array.from({ length: newCols }, (_, c) =>
+          (oldCeldas[f] && oldCeldas[f][c]) ? oldCeldas[f][c] : { tipo: 'vacio' }
+        )
+      )
+    } else {
+      p.huertos.push({
+        id: uuid(), nombre, anchoM, altoM,
+        celdas: createEmptyGrid(anchoM, altoM)
+      })
+    }
+    save()
+    closeModal()
+    renderHuertosList()
+  }
+
+  function deleteHuerto(hId) {
+    if (!confirm('¿Eliminar este huerto?')) return
+    const p = getCurrentParcela()
+    if (!p) return
+    p.huertos = p.huertos.filter(h => h.id !== hId)
+    save()
+    renderHuertosList()
+  }
+
   function renderHuertoView() {}
   function printHuerto() { window.print() }
 
