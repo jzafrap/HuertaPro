@@ -615,7 +615,145 @@
     renderHuertosList()
   }
 
-  function renderHuertoView() {}
+  // === CONFLICTS ===
+  function computeConflicts(huerto) {
+    const conflictCells = new Set()
+    const conflictDetails = []
+    const plantas = []
+
+    huerto.celdas.forEach((fila, f) => {
+      fila.forEach((celda, c) => {
+        if (celda.tipo === 'planta') plantas.push({ f, c, plantaId: celda.plantaId })
+      })
+    })
+
+    for (let i = 0; i < plantas.length; i++) {
+      for (let j = i + 1; j < plantas.length; j++) {
+        const a = plantas[i], b = plantas[j]
+        const pA = CATALOG.find(p => p.id === a.plantaId)
+        const pB = CATALOG.find(p => p.id === b.plantaId)
+        if (!pA || !pB) continue
+        const distCm = Math.round(Math.sqrt((a.f - b.f) ** 2 + (a.c - b.c) ** 2) * 25)
+        const minDist = Math.max(pA.marco, pB.marco)
+        if (distCm < minDist) {
+          conflictCells.add(`${a.f},${a.c}`)
+          conflictCells.add(`${b.f},${b.c}`)
+          conflictDetails.push({ a, b, pA, pB, distCm, minDist })
+        }
+      }
+    }
+    return { conflictCells, conflictDetails }
+  }
+
+  // === GRID RENDERING ===
+  function renderGrid(huerto, conflictCells) {
+    const filas = huerto.celdas.length
+    const cols  = huerto.celdas[0]?.length || 0
+
+    // Ruler row (meters label every 4 cells = 1 meter)
+    const rulerRow = document.getElementById('ruler-row')
+    let rulerHtml = '<div class="ruler-cell"></div>'
+    for (let c = 0; c < cols; c++) {
+      rulerHtml += `<div class="ruler-cell">${c % 4 === 0 ? (c * CELL_M) + 'm' : ''}</div>`
+    }
+    rulerRow.innerHTML = rulerHtml
+
+    // Ruler col
+    const rulerCol = document.getElementById('ruler-col')
+    let rulerColHtml = ''
+    for (let f = 0; f < filas; f++) {
+      rulerColHtml += `<div class="ruler-row-cell">${f % 4 === 0 ? (f * CELL_M) + 'm' : ''}</div>`
+    }
+    rulerCol.innerHTML = rulerColHtml
+
+    // Grid cells
+    const gc = document.getElementById('grid-container')
+    gc.style.gridTemplateColumns = `repeat(${cols}, 28px)`
+    gc.style.gridTemplateRows    = `repeat(${filas}, 28px)`
+
+    let cellsHtml = ''
+    for (let f = 0; f < filas; f++) {
+      for (let c = 0; c < cols; c++) {
+        const celda = huerto.celdas[f][c]
+        const isConflict = conflictCells.has(`${f},${c}`)
+        const conflictClass = isConflict ? ' cell-conflict' : ''
+        let inner = ''
+        if (celda.tipo === 'planta') {
+          const plant = CATALOG.find(x => x.id === celda.plantaId)
+          inner = plant ? plant.emoji : '?'
+        }
+        cellsHtml += `<div class="grid-cell cell-${celda.tipo}${conflictClass}" data-f="${f}" data-c="${c}">${inner}</div>`
+      }
+    }
+    gc.innerHTML = cellsHtml
+  }
+
+  function renderWarnings(conflictDetails) {
+    const list = document.getElementById('warnings-list')
+    if (conflictDetails.length === 0) {
+      list.innerHTML = '<div id="warnings-empty">Sin conflictos</div>'
+      return
+    }
+    list.innerHTML = conflictDetails.map(d => `
+      <div class="warning-item">
+        ${d.pA.emoji} <strong>${esc(d.pA.nombre)}</strong> (${d.pA.marco}cm)<br>
+        demasiado cerca de<br>
+        ${d.pB.emoji} <strong>${esc(d.pB.nombre)}</strong> (${d.pB.marco}cm)<br>
+        Distancia: ${d.distCm}cm / Mín: ${d.minDist}cm
+      </div>
+    `).join('')
+  }
+
+  function renderCatalog() {
+    const listEl = document.getElementById('catalog-list')
+    listEl.innerHTML = CATALOG.map(p => `
+      <div class="catalog-item" draggable="true" data-planta-id="${p.id}">
+        <span>${p.emoji}</span><span>${esc(p.nombre)}</span>
+      </div>
+    `).join('')
+
+    listEl.querySelectorAll('.catalog-item').forEach(item => {
+      item.addEventListener('dragstart', e => {
+        draggedPlantaId = item.dataset.plantaId
+        e.dataTransfer.effectAllowed = 'copy'
+      })
+      item.addEventListener('dragend', () => { draggedPlantaId = null })
+    })
+  }
+
+  function refreshGrid() {
+    const h = getCurrentHuerto()
+    if (!h) return
+    const { conflictCells, conflictDetails } = computeConflicts(h)
+    renderGrid(h, conflictCells)
+    renderWarnings(conflictDetails)
+    setupGridEvents()
+  }
+
+  function renderHuertoView() {
+    const h = getCurrentHuerto()
+    const p = getCurrentParcela()
+    if (!h || !p) return showView('parcelas')
+
+    document.getElementById('print-header').textContent =
+      `${p.nombre} › ${h.nombre} — Impreso: ${new Date().toLocaleDateString('es-ES')}`
+
+    document.getElementById('grid-info').textContent =
+      `${Math.round(h.anchoM / CELL_M)} cols × ${Math.round(h.altoM / CELL_M)} filas | 1 celda = 25×25 cm`
+
+    activateTool(toolState.active)
+
+    const { conflictCells, conflictDetails } = computeConflicts(h)
+    renderGrid(h, conflictCells)
+    renderWarnings(conflictDetails)
+    renderCatalog()
+    setupGridEvents()
+  }
+
+  function setupGridEvents() {
+    // Implemented in Task 6 (tools) and Task 7 (drag & drop)
+  }
+
   function printHuerto() { window.print() }
 
   // === INIT ===
