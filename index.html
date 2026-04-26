@@ -386,8 +386,93 @@
     }
   }
 
+  // === MODAL HELPERS ===
+  function openModal(html) {
+    document.getElementById('modal-content').innerHTML = html
+    document.getElementById('modal-overlay').classList.remove('hidden')
+  }
+
+  function closeModal() {
+    document.getElementById('modal-overlay').classList.add('hidden')
+    document.getElementById('modal-content').innerHTML = ''
+  }
+
   // Stubs (implemented in tasks 3–8)
-  function renderParcelas() {}
+  function renderParcelas() {
+    const list = document.getElementById('parcelas-list')
+    if (state.parcelas.length === 0) {
+      list.innerHTML = '<p class="empty-state">No hay parcelas. Crea la primera.</p>'
+    } else {
+      list.innerHTML = state.parcelas.map(p => `
+        <div class="parcela-card" onclick="showView('parcela','${esc(p.id)}')">
+          <h3>${esc(p.nombre)}</h3>
+          <div class="meta">📍 ${esc(p.coordenadas || '—')}</div>
+          <div class="meta">${p.urlCatastro ? `<a href="${esc(p.urlCatastro)}" target="_blank" onclick="event.stopPropagation()">🔗 Catastro</a>` : ''}</div>
+          <div class="meta">🌿 ${p.huertos.length} huerto(s)</div>
+          <div class="card-actions">
+            <button type="button" class="btn btn-secondary btn-sm" onclick="event.stopPropagation(); openEditParcelaModal('${esc(p.id)}')">✏️ Editar</button>
+            <button type="button" class="btn btn-danger btn-sm" onclick="event.stopPropagation(); deleteParcela('${esc(p.id)}')">🗑️</button>
+          </div>
+        </div>
+      `).join('')
+    }
+    document.getElementById('btn-new-parcela').onclick = openNewParcelaModal
+  }
+
+  function openNewParcelaModal() {
+    openModal(`
+      <h3>Nueva parcela</h3>
+      <div class="form-row"><label>Nombre *</label><input type="text" id="m-nombre" placeholder="Ej: Parcela Norte"></div>
+      <div class="form-row"><label>Coordenadas</label><input type="text" id="m-coords" placeholder="Ej: 41.38° N, 2.17° E"></div>
+      <div class="form-row"><label>URL Catastro</label><input type="text" id="m-url" placeholder="https://..."></div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-secondary" onclick="closeModal()">Cancelar</button>
+        <button type="button" class="btn btn-primary" onclick="saveParcelaFromModal(null)">Crear</button>
+      </div>
+    `)
+    document.getElementById('m-nombre').focus()
+  }
+
+  function openEditParcelaModal(id) {
+    const p = state.parcelas.find(x => x.id === id)
+    if (!p) return
+    openModal(`
+      <h3>Editar parcela</h3>
+      <div class="form-row"><label>Nombre *</label><input type="text" id="m-nombre" value="${esc(p.nombre)}"></div>
+      <div class="form-row"><label>Coordenadas</label><input type="text" id="m-coords" value="${esc(p.coordenadas || '')}"></div>
+      <div class="form-row"><label>URL Catastro</label><input type="text" id="m-url" value="${esc(p.urlCatastro || '')}"></div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-secondary" onclick="closeModal()">Cancelar</button>
+        <button type="button" class="btn btn-primary" onclick="saveParcelaFromModal('${esc(id)}')">Guardar</button>
+      </div>
+    `)
+    document.getElementById('m-nombre').focus()
+  }
+
+  function saveParcelaFromModal(id) {
+    const nombre = document.getElementById('m-nombre').value.trim()
+    if (!nombre) { alert('El nombre es obligatorio'); return }
+    const coordenadas = document.getElementById('m-coords').value.trim()
+    const urlCatastro = document.getElementById('m-url').value.trim()
+
+    if (id) {
+      const p = state.parcelas.find(x => x.id === id)
+      if (p) Object.assign(p, { nombre, coordenadas, urlCatastro })
+    } else {
+      state.parcelas.push({ id: uuid(), nombre, coordenadas, urlCatastro, huertos: [] })
+    }
+    save()
+    closeModal()
+    renderParcelas()
+  }
+
+  function deleteParcela(id) {
+    if (!confirm('¿Eliminar esta parcela y todos sus huertos?')) return
+    state.parcelas = state.parcelas.filter(p => p.id !== id)
+    save()
+    renderParcelas()
+  }
+
   function renderParcela() {}
   function renderHuertoView() {}
   function printHuerto() { window.print() }
@@ -399,6 +484,10 @@
 
     document.querySelectorAll('.tool-btn').forEach(btn => {
       btn.addEventListener('click', () => activateTool(btn.dataset.tool))
+    })
+
+    document.getElementById('modal-overlay').addEventListener('click', e => {
+      if (e.target === document.getElementById('modal-overlay')) closeModal()
     })
   })
 
