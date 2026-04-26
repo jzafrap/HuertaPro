@@ -274,6 +274,8 @@
     { id: 'boniato',   nombre: 'Boniato',            emoji: '🍠', marco: 30  },
   ]
 
+  const CELL_M = 0.25 // each grid cell is 25cm × 25cm
+
   // === STATE ===
   let state = { parcelas: [] }
 
@@ -288,7 +290,7 @@
     isPainting: false,
   }
 
-  let draggedPlantaId = null
+  let draggedPlantaId = null // set by drag handlers (Task 7)
 
   // === PERSISTENCE ===
   function uuid() {
@@ -296,14 +298,22 @@
   }
 
   function save() {
-    localStorage.setItem('huertos_app', JSON.stringify(state))
+    try {
+      localStorage.setItem('huertos_app', JSON.stringify(state))
+    } catch (e) {
+      console.error('No se pudo guardar:', e)
+    }
   }
 
   function load() {
     const raw = localStorage.getItem('huertos_app')
-    if (raw) {
-      try { state = JSON.parse(raw) } catch (_) { state = { parcelas: [] } }
-    }
+    if (!raw) return
+    try {
+      const parsed = JSON.parse(raw)
+      if (parsed && Array.isArray(parsed.parcelas)) {
+        state = parsed
+      }
+    } catch (_) { /* keep default empty state */ }
   }
 
   function getCurrentParcela() {
@@ -312,7 +322,7 @@
 
   function getCurrentHuerto() {
     const p = getCurrentParcela()
-    return p ? (p.huertos.find(h => h.id === nav.huertoId) || null) : null
+    return p?.huertos?.find(h => h.id === nav.huertoId) ?? null
   }
 
   function createEmptyGrid(anchoM, altoM) {
@@ -321,6 +331,10 @@
     return Array.from({ length: filas }, () =>
       Array.from({ length: cols }, () => ({ tipo: 'vacio' }))
     )
+  }
+
+  function esc(str) {
+    return String(str ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')
   }
 
   // === ROUTER ===
@@ -351,13 +365,13 @@
 
     if (nav.view === 'huerto') {
       const p = getCurrentParcela()
-      parts.push(`<span class="bc-link" onclick="showView('parcela','${nav.parcelaId}')">${p ? p.nombre : ''}</span>`)
+      parts.push(`<span class="bc-link" onclick="showView('parcela','${esc(nav.parcelaId)}')">${esc(p?.nombre)}</span>`)
       parts.push(`<span class="bc-sep">›</span>`)
       const h = getCurrentHuerto()
-      parts.push(`<span class="bc-current">${h ? h.nombre : ''} (${h ? h.anchoM : ''}×${h ? h.altoM : ''}m)</span>`)
+      parts.push(`<span class="bc-current">${esc(h?.nombre)} (${esc(h?.anchoM)}×${esc(h?.altoM)}m)</span>`)
     } else if (nav.view === 'parcela') {
       const p = getCurrentParcela()
-      parts.push(`<span class="bc-current">${p ? p.nombre : ''}</span>`)
+      parts.push(`<span class="bc-current">${esc(p?.nombre)}</span>`)
     }
 
     bc.innerHTML = parts.join('')
