@@ -260,7 +260,140 @@
 </div>
 
 <script>
-  // JS goes here (Tasks 2–8)
+  // === CATALOG ===
+  const CATALOG = [
+    { id: 'tomate',    nombre: 'Tomate',            emoji: '🍅', marco: 50  },
+    { id: 'pimiento',  nombre: 'Pimiento',           emoji: '🌶️', marco: 40  },
+    { id: 'cebolla',   nombre: 'Cebolla',            emoji: '🧅', marco: 15  },
+    { id: 'ajo',       nombre: 'Ajo',                emoji: '🧄', marco: 10  },
+    { id: 'berenjena', nombre: 'Berenjena',          emoji: '🍆', marco: 50  },
+    { id: 'calabaza',  nombre: 'Calabaza',           emoji: '🎃', marco: 100 },
+    { id: 'cherry',    nombre: 'Cherry',             emoji: '🍒', marco: 40  },
+    { id: 'pepino',    nombre: 'Pepino',             emoji: '🥒', marco: 40  },
+    { id: 'calabacin', nombre: 'Calabacín',          emoji: '🥬', marco: 60  },
+    { id: 'boniato',   nombre: 'Boniato',            emoji: '🍠', marco: 30  },
+  ]
+
+  // === STATE ===
+  let state = { parcelas: [] }
+
+  const nav = {
+    view: 'parcelas',   // 'parcelas' | 'parcela' | 'huerto'
+    parcelaId: null,
+    huertoId: null,
+  }
+
+  const toolState = {
+    active: 'plantar',  // 'plantar' | 'surco' | 'borrar'
+    isPainting: false,
+  }
+
+  let draggedPlantaId = null
+
+  // === PERSISTENCE ===
+  function uuid() {
+    return crypto.randomUUID()
+  }
+
+  function save() {
+    localStorage.setItem('huertos_app', JSON.stringify(state))
+  }
+
+  function load() {
+    const raw = localStorage.getItem('huertos_app')
+    if (raw) {
+      try { state = JSON.parse(raw) } catch (_) { state = { parcelas: [] } }
+    }
+  }
+
+  function getCurrentParcela() {
+    return state.parcelas.find(p => p.id === nav.parcelaId) || null
+  }
+
+  function getCurrentHuerto() {
+    const p = getCurrentParcela()
+    return p ? (p.huertos.find(h => h.id === nav.huertoId) || null) : null
+  }
+
+  function createEmptyGrid(anchoM, altoM) {
+    const filas = Math.round(altoM / 0.25)
+    const cols  = Math.round(anchoM / 0.25)
+    return Array.from({ length: filas }, () =>
+      Array.from({ length: cols }, () => ({ tipo: 'vacio' }))
+    )
+  }
+
+  // === ROUTER ===
+  function showView(viewName, parcelaId = null, huertoId = null) {
+    nav.view = viewName
+    nav.parcelaId = parcelaId
+    nav.huertoId = huertoId
+
+    document.querySelectorAll('.view').forEach(el => el.classList.remove('active'))
+    document.getElementById(`view-${viewName}`).classList.add('active')
+
+    updateBreadcrumb()
+    updateHeaderActions()
+
+    if (viewName === 'parcelas')   renderParcelas()
+    if (viewName === 'parcela')    renderParcela()
+    if (viewName === 'huerto')     renderHuertoView()
+  }
+
+  function updateBreadcrumb() {
+    const bc = document.getElementById('breadcrumb')
+    const parts = []
+
+    if (nav.view === 'parcela' || nav.view === 'huerto') {
+      parts.push(`<span class="bc-link" onclick="showView('parcelas')">Parcelas</span>`)
+      parts.push(`<span class="bc-sep">›</span>`)
+    }
+
+    if (nav.view === 'huerto') {
+      const p = getCurrentParcela()
+      parts.push(`<span class="bc-link" onclick="showView('parcela','${nav.parcelaId}')">${p ? p.nombre : ''}</span>`)
+      parts.push(`<span class="bc-sep">›</span>`)
+      const h = getCurrentHuerto()
+      parts.push(`<span class="bc-current">${h ? h.nombre : ''} (${h ? h.anchoM : ''}×${h ? h.altoM : ''}m)</span>`)
+    } else if (nav.view === 'parcela') {
+      const p = getCurrentParcela()
+      parts.push(`<span class="bc-current">${p ? p.nombre : ''}</span>`)
+    }
+
+    bc.innerHTML = parts.join('')
+  }
+
+  function updateHeaderActions() {
+    const ha = document.getElementById('header-actions')
+    if (nav.view === 'huerto') {
+      ha.innerHTML = `<button type="button" class="btn btn-secondary" onclick="printHuerto()">🖨️ Imprimir A4</button>`
+    } else {
+      ha.innerHTML = ''
+    }
+  }
+
+  // Stubs (implemented in tasks 3–8)
+  function renderParcelas() {}
+  function renderParcela() {}
+  function renderHuertoView() {}
+  function printHuerto() { window.print() }
+
+  // === INIT ===
+  document.addEventListener('DOMContentLoaded', () => {
+    load()
+    showView('parcelas')
+
+    document.querySelectorAll('.tool-btn').forEach(btn => {
+      btn.addEventListener('click', () => activateTool(btn.dataset.tool))
+    })
+  })
+
+  function activateTool(tool) {
+    toolState.active = tool
+    document.querySelectorAll('.tool-btn').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.tool === tool)
+    })
+  }
 </script>
 </body>
 </html>
