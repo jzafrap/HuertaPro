@@ -326,8 +326,8 @@
   }
 
   function createEmptyGrid(anchoM, altoM) {
-    const filas = Math.round(altoM / 0.25)
-    const cols  = Math.round(anchoM / 0.25)
+    const filas = Math.round(altoM / CELL_M)
+    const cols  = Math.round(anchoM / CELL_M)
     return Array.from({ length: filas }, () =>
       Array.from({ length: cols }, () => ({ tipo: 'vacio' }))
     )
@@ -503,11 +503,14 @@
     const p = getCurrentParcela()
     if (!p) return
     const nombre = document.getElementById('fp-nombre').value.trim()
-    if (nombre) p.nombre = nombre
+    if (!nombre) { alert('El nombre es obligatorio'); return }
+    p.nombre = nombre
     p.coordenadas = document.getElementById('fp-coords').value.trim()
     p.urlCatastro = document.getElementById('fp-url').value.trim()
     save()
     updateBreadcrumb()
+    const h2 = document.querySelector('#parcela-detail .view-header h2')
+    if (h2) h2.textContent = p.nombre
   }
 
   function renderHuertosList() {
