@@ -797,7 +797,36 @@
   }
 
   function wireDragEvents(container) {
-    // Implemented in Task 7
+    container.addEventListener('dragover', e => {
+      const cell = e.target.closest('[data-f]')
+      if (!cell) return
+      const h = getCurrentHuerto()
+      const f = parseInt(cell.dataset.f), c = parseInt(cell.dataset.c)
+      if (h && h.celdas[f]?.[c]?.tipo !== 'surco') {
+        e.preventDefault()
+        e.dataTransfer.dropEffect = 'copy'
+      }
+    })
+
+    container.addEventListener('drop', e => {
+      e.preventDefault()
+      const cell = e.target.closest('[data-f]')
+      if (!cell || !draggedPlantaId) return
+      const f = parseInt(cell.dataset.f), c = parseInt(cell.dataset.c)
+      handlePlant(f, c, draggedPlantaId)
+      draggedPlantaId = null
+    })
+  }
+
+  function handlePlant(f, c, plantaId) {
+    const h = getCurrentHuerto()
+    if (!h) return
+    const celda = h.celdas[f][c]
+    if (celda.tipo === 'surco') return
+    celda.tipo = 'planta'
+    celda.plantaId = plantaId
+    save()
+    refreshGrid()
   }
 
   function printHuerto() { window.print() }
