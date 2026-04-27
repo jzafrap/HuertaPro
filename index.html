@@ -829,7 +829,28 @@
     refreshGrid()
   }
 
-  function printHuerto() { window.print() }
+  function printHuerto() {
+    const h = getCurrentHuerto()
+    const p = getCurrentParcela()
+    if (!h || !p) return
+
+    document.getElementById('print-header').textContent =
+      `${p.nombre} › ${h.nombre} — Impreso: ${new Date().toLocaleDateString('es-ES')}`
+
+    const gridOuter = document.getElementById('grid-outer')
+    const gridWidth = gridOuter.scrollWidth
+    const maxWidth = 718 // usable A4 width in px at 96dpi with 15mm margins
+    const scale = gridWidth > maxWidth ? (maxWidth / gridWidth) : 1
+    gridOuter.style.transform = scale < 1 ? `scale(${scale.toFixed(3)})` : ''
+    gridOuter.style.transformOrigin = 'top left'
+
+    window.print()
+
+    setTimeout(() => {
+      gridOuter.style.transform = ''
+      gridOuter.style.transformOrigin = ''
+    }, 1000)
+  }
 
   // === INIT ===
   document.addEventListener('DOMContentLoaded', () => {
