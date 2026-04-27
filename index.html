@@ -751,7 +751,53 @@
   }
 
   function setupGridEvents() {
-    // Implemented in Task 6 (tools) and Task 7 (drag & drop)
+    const gc = document.getElementById('grid-container')
+    if (!gc) return
+
+    // Replace node to remove stale listeners from previous renders
+    const fresh = gc.cloneNode(true)
+    gc.parentNode.replaceChild(fresh, gc)
+    const container = document.getElementById('grid-container')
+
+    container.addEventListener('mousedown', e => {
+      const cell = e.target.closest('[data-f]')
+      if (!cell || toolState.active === 'plantar') return
+      e.preventDefault()
+      toolState.isPainting = true
+      handleCellAction(parseInt(cell.dataset.f), parseInt(cell.dataset.c))
+    })
+
+    container.addEventListener('mousemove', e => {
+      if (!toolState.isPainting || toolState.active === 'plantar') return
+      const cell = e.target.closest('[data-f]')
+      if (!cell) return
+      handleCellAction(parseInt(cell.dataset.f), parseInt(cell.dataset.c))
+    })
+
+    wireDragEvents(container)
+  }
+
+  function handleCellAction(f, c) {
+    const h = getCurrentHuerto()
+    if (!h) return
+    const celda = h.celdas[f][c]
+
+    if (toolState.active === 'surco') {
+      if (celda.tipo === 'planta') return
+      celda.tipo = celda.tipo === 'surco' ? 'vacio' : 'surco'
+      save()
+      refreshGrid()
+    } else if (toolState.active === 'borrar') {
+      if (celda.tipo === 'vacio') return
+      celda.tipo = 'vacio'
+      delete celda.plantaId
+      save()
+      refreshGrid()
+    }
+  }
+
+  function wireDragEvents(container) {
+    // Implemented in Task 7
   }
 
   function printHuerto() { window.print() }
@@ -768,6 +814,8 @@
     document.getElementById('modal-overlay').addEventListener('click', e => {
       if (e.target === document.getElementById('modal-overlay')) closeModal()
     })
+
+    document.addEventListener('mouseup', () => { toolState.isPainting = false })
   })
 
   function activateTool(tool) {
